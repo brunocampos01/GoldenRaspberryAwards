@@ -12,18 +12,37 @@ public class Movie {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "release_year")
-  private Integer year;
+  @Column(name = "release_year", nullable = false)
+  private int year;
+
+  @Column(nullable = false, length = 500)
   private String title;
+
+  @Column(length = 500)
   private String studios;
+
+  @Column(length = 1000)
   private String producers;
-  private Boolean winner;
+
+  @Column(nullable = false)
+  private boolean winner;
+
+  public Movie() {
+  }
+
+  public Movie(int year, String title, String studios, String producers, boolean winner) {
+    this.year = year;
+    this.title = title;
+    this.studios = studios;
+    this.producers = producers;
+    this.winner = winner;
+  }
 
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
 
-  public Integer getYear() { return year; }
-  public void setYear(Integer year) { this.year = year; }
+  public int getYear() { return year; }
+  public void setYear(int year) { this.year = year; }
 
   public String getTitle() { return title; }
   public void setTitle(String title) { this.title = title; }
@@ -34,6 +53,6 @@ public class Movie {
   public String getProducers() { return producers; }
   public void setProducers(String producers) { this.producers = producers; }
 
-  public Boolean getWinner() { return winner; }
-  public void setWinner(Boolean winner) { this.winner = winner; }
+  public boolean isWinner() { return winner; }
+  public void setWinner(boolean winner) { this.winner = winner; }
 }

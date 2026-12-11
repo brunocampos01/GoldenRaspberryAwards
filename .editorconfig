@@ -10,13 +10,11 @@
 # top-most EditorConfig file
 root = true
 
-# Unix-style newlines with a newline ending every file
 [*]
 
-# Always indent by 4 characters
-indent_size = 4
+# Always indent by 2 characters
+indent_size = 2
 
-# Docstrings and comments use max_line_length = 79
 max_line_length = 100
 
 # Enforce Unix style line endings (\n only)
@@ -55,3 +53,7 @@ indent_style = tab
 # Batch files
 [*.bat]
 indent_style = tab
+
+# CSV data keeps its original line endings
+[*.csv]
+end_of_line = unset

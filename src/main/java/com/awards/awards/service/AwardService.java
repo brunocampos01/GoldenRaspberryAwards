@@ -5,12 +5,25 @@ import com.awards.awards.dto.ProducerInterval;
 import com.awards.awards.model.Movie;
 import com.awards.awards.repository.MovieRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 @Service
 public class AwardService {
+
+  // Splits "A, B and C", "A, B, and C" and "A and B" into individual names.
+  private static final Pattern PRODUCER_SEPARATOR =
+      Pattern.compile("\\s*,\\s*(?:and\\s+)?|\\s+and\\s+");
+
+  private static final Comparator<ProducerInterval> OUTPUT_ORDER =
+      Comparator.comparing(ProducerInterval::producer).thenComparingInt(ProducerInterval::previousWin);
 
   private final MovieRepository movieRepository;
 
@@ -18,51 +31,49 @@ public class AwardService {
     this.movieRepository = movieRepository;
   }
 
+  @Transactional(readOnly = true)
   public IntervalResponse calculateIntervals() {
-    List<Movie> winners = movieRepository.findAll()
-        .stream()
-        .filter(Movie::getWinner)
-        .collect(Collectors.toList());
-    //  System.out.println("==== Winners ====");
-    //  winners.forEach(w -> System.out.println(w.getYear() + " - " + w.getTitle() + " - " + w.getProducers()));
-
-    // Map producers -> list of winning years
-    Map<String, List<Integer>> producerWins = new HashMap<>();
-
-    for (Movie movie : winners) {
-      String[] producers = movie.getProducers().split(",| and "); // handle multiple producers
-      for (String p : producers) {
-        String producer = p.trim();
-        producerWins.computeIfAbsent(producer, k -> new ArrayList<>()).add(movie.getYear());
+    Map<String, List<Integer>> winsByProducer = new TreeMap<>();
+    for (Movie movie : movieRepository.findByWinnerTrue()) {
+      for (String producer : splitProducers(movie.getProducers())) {
+        winsByProducer.computeIfAbsent(producer, k -> new ArrayList<>()).add(movie.getYear());
       }
     }
 
-    // Calculate intervals for each producer
     List<ProducerInterval> intervals = new ArrayList<>();
-    for (Map.Entry<String, List<Integer>> entry : producerWins.entrySet()) {
-      List<Integer> years = entry.getValue().stream().sorted().collect(Collectors.toList());
-      for (int i = 1; i < years.size(); i++) {
-        int interval = years.get(i) - years.get(i - 1);
-        intervals.add(new ProducerInterval(entry.getKey(), interval, years.get(i - 1), years.get(i)));
+    winsByProducer.forEach((producer, years) -> {
+      List<Integer> sorted = years.stream().sorted().toList();
+      for (int i = 1; i < sorted.size(); i++) {
+        int previous = sorted.get(i - 1);
+        int following = sorted.get(i);
+        intervals.add(new ProducerInterval(producer, following - previous, previous, following));
       }
-    }
+    });
 
     if (intervals.isEmpty()) {
-      return new IntervalResponse(Collections.emptyList(), Collections.emptyList());
+      return new IntervalResponse(List.of(), List.of());
     }
 
-    // find min and max
-    int minInterval = intervals.stream().mapToInt(ProducerInterval::getInterval).min().orElse(0);
-    int maxInterval = intervals.stream().mapToInt(ProducerInterval::getInterval).max().orElse(0);
+    int min = intervals.stream().mapToInt(ProducerInterval::interval).min().getAsInt();
+    int max = intervals.stream().mapToInt(ProducerInterval::interval).max().getAsInt();
+    return new IntervalResponse(withInterval(intervals, min), withInterval(intervals, max));
+  }
 
-    List<ProducerInterval> minList = intervals.stream()
-        .filter(i -> i.getInterval() == minInterval)
-        .collect(Collectors.toList());
+  static List<String> splitProducers(String producers) {
+    if (producers == null || producers.isBlank()) {
+      return List.of();
+    }
+    return Arrays.stream(PRODUCER_SEPARATOR.split(producers.trim()))
+        .map(String::trim)
+        .filter(name -> !name.isEmpty())
+        .distinct()
+        .toList();
+  }
 
-    List<ProducerInterval> maxList = intervals.stream()
-        .filter(i -> i.getInterval() == maxInterval)
-        .collect(Collectors.toList());
-
-    return new IntervalResponse(minList, maxList);
+  private static List<ProducerInterval> withInterval(List<ProducerInterval> intervals, int interval) {
+    return intervals.stream()
+        .filter(i -> i.interval() == interval)
+        .sorted(OUTPUT_ORDER)
+        .toList();
   }
 }

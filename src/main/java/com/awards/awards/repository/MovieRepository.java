@@ -1,8 +1,11 @@
 package com.awards.awards.repository;
 
+import com.awards.awards.model.Movie;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.awards.awards.model.Movie;
+import java.util.List;
 
 public interface MovieRepository extends JpaRepository<Movie, Long> {
+
+  List<Movie> findByWinnerTrue();
 }

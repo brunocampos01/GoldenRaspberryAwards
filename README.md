@@ -12,6 +12,7 @@ Aplicação **Spring Boot**, que processa dados de filmes (`movielist.csv`) e ca
 ## Estrutura do Projeto
 ```
 ├── README.md
+├── mvnw / mvnw.cmd
 ├── pom.xml
 └── src
     ├── main
@@ -43,18 +44,26 @@ Aplicação **Spring Boot**, que processa dados de filmes (`movielist.csv`) e ca
             └── com
                 └── awards
                     └── awards
-                        ├── AwardsApplicationTests.java
-                        └── integration
-                            └── AwardIntegrationTest.java
+                        ├── config
+                        │   └── DataLoaderTest.java
+                        ├── integration
+                        │   └── AwardIntegrationTest.java
+                        └── service
+                            └── AwardServiceTest.java
 ```
 
 ## Configuração do Banco de Dados (H2)
-O projeto usa um banco **H2 em memória**, criado automaticamente na inicialização. O arquivo `movielist.csv` é carregado pela classe `DataLoader.java` ao subir a aplicação.
+O projeto usa um banco **H2 em memória**, criado automaticamente na inicialização. O arquivo `movielist.csv` é carregado pela classe `DataLoader.java` ao subir a aplicação. Se o CSV estiver malformado, a aplicação falha no startup com a linha do erro.
+
+Para usar outro CSV (mesmo formato, separado por `;`):
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--awards.csv.location=file:/caminho/movielist.csv
+```
 
 **Console do H2 (opcional):**
 Se quiser visualizar o banco em tempo real:
 - Acesse: [http://localhost:8080/h2-console](http://localhost:8080/h2-console)
-- JDBC URL: `jdbc:h2:mem:testdb`
+- JDBC URL: `jdbc:h2:mem:moviesdb`
 - Usuário: `campos`
 - Senha: *mantenha em branco*
 
@@ -63,40 +72,47 @@ Se quiser visualizar o banco em tempo real:
 ## Como Executar o Projeto
 
 ### 1. Pré-requisitos
-- Java 17+ instalado
-- Git 
-- Maven instalado
+- Java 17+ instalado (`JAVA_HOME` apontando para ele)
+- Git
+- Maven não é necessário: use o Maven Wrapper (`./mvnw`, ou `mvnw.cmd` no Windows)
 
 ### 2. Clonar o repositório
 ```bash
-git clone https://github.com/brunocampos01/GoldenRapberryAwards.git
-cd GoldenRapberryAwards
+git clone https://github.com/brunocampos01/GoldenRaspberryAwards.git
+cd GoldenRaspberryAwards
 ```
 
 ### 3. Rodar a aplicação
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 ### 4. Acessar a API
 GET [http://localhost:8080/awards/intervals](http://localhost:8080/awards/intervals)
 
-## Como Rodar os Testes de Integração
-Os testes de integração garantem que:
-- A chamada GET para o endpoint `/awards/intervals` retorna um status HTTP 2xx de sucesso.
-- O corpo da resposta (IntervalResponse) não é nulo.
-- Os arrays min e max na resposta não estão vazios.
-- O menor intervalo sendo um valor maior ou igual a 1.
-- O maior intervalo (sendo um valor maior ou igual ao menor intervalo.
+Resposta esperada com o `movielist.csv` padrão:
+```json
+{
+  "min": [{ "producer": "Joel Silver", "interval": 1, "previousWin": 1990, "followingWin": 1991 }],
+  "max": [{ "producer": "Matthew Vaughn", "interval": 13, "previousWin": 2002, "followingWin": 2015 }]
+}
+```
+
+## Como Rodar os Testes
+- `AwardIntegrationTest`: sobe a aplicação com o `movielist.csv` padrão e compara a resposta de `GET /awards/intervals` com o JSON exato acima.
+- `AwardServiceTest`: testa a separação de produtores (`A, B and C`, `A, B, and C`), os empates em `min`/`max` e o caso sem intervalos.
+- `DataLoaderTest`: testa o parser do CSV (BOM, CRLF, `winner` vazio) e o fail-fast em linhas inválidas.
 
 Execute os testes com:
 ```bash
-mvn test
+./mvnw test
 ```
 
 ## Notes
 - O banco de dados H2 é recriado a cada inicialização, garantindo isolamento nos testes.
 - Todos os cálculos são baseados apenas nos filmes com campo winner = yes.
+- Produtores separados por `,`, `and` ou `, and` são tratados individualmente.
+- Em caso de empate, todos os produtores com o mesmo intervalo são retornados, ordenados por nome.
 - Campos vazios no CSV são tratados como winner = no automaticamente.
 
 ---

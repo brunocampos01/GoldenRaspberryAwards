@@ -1,48 +1,35 @@
 package com.awards.awards.integration;
 
-import com.awards.awards.dto.IntervalResponse;
-import com.awards.awards.dto.ProducerInterval;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.List;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-public class AwardIntegrationTest {
+@SpringBootTest
+@AutoConfigureMockMvc
+class AwardIntegrationTest {
 
   @Autowired
-  private TestRestTemplate restTemplate;
+  private MockMvc mockMvc;
 
   @Test
-  void shouldReturnCorrectProducerIntervals() {
-    // call
-    ResponseEntity<IntervalResponse> response = restTemplate.getForEntity("/awards/intervals", IntervalResponse.class);
-
-    // GET endpoint
-    assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-
-    // body msg
-    IntervalResponse body = response.getBody();
-    assertThat(body).isNotNull();
-    assertThat(body.getMin()).isNotEmpty();
-    assertThat(body.getMax()).isNotEmpty();
-
-    // min interval
-    List<ProducerInterval> minList = body.getMin();
-    ProducerInterval firstMin = minList.get(0);
-    assertThat(firstMin.getInterval()).isGreaterThanOrEqualTo(1);
-
-    // max interval
-    List<ProducerInterval> maxList = body.getMax();
-    ProducerInterval firstMax = maxList.get(0);
-    assertThat(firstMax.getInterval()).isGreaterThanOrEqualTo(firstMin.getInterval());
-
-    System.out.println("Integration test executed successfully!");
+  void returnsProducersWithMinAndMaxIntervalsFromDefaultMovieList() throws Exception {
+    mockMvc.perform(get("/awards/intervals"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("""
+            {
+              "min": [
+                {"producer": "Joel Silver", "interval": 1, "previousWin": 1990, "followingWin": 1991}
+              ],
+              "max": [
+                {"producer": "Matthew Vaughn", "interval": 13, "previousWin": 2002, "followingWin": 2015}
+              ]
+            }
+            """, true));
   }
 }
